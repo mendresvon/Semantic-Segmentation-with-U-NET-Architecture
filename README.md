@@ -1,39 +1,38 @@
 # Semantic Segmentation with U-Net Architecture
 
-This repository contains a complete end-to-end deep learning pipeline for semantic segmentation using a U-Net architecture. The model is trained on the Cambridge-driving Labeled Video Database (CamVid) dataset to classify driving scenes pixel-by-pixel into distinct semantic categories (such as roads, vehicles, and pedestrians).
+[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/mendresvon/Semantic-Segmentation-with-U-NET-Architecture/blob/main/Semantic_Segmentation_with_U_NET_Architecture.ipynb)
+![PyTorch](https://img.shields.io/badge/PyTorch-EE4C2C?style=flat&logo=pytorch&logoColor=white)
+![fastai](https://img.shields.io/badge/fastai-Deep_Learning-blue)
+![License](https://img.shields.io/badge/License-MIT-yellow.svg)
 
-## Project Overview
+An end-to-end deep learning pipeline that trains a U-Net to classify every pixel of a driving-scene image (road, car, pedestrian, sky, etc.) using the CamVid dataset. Built with PyTorch and fastai, going from a frozen-encoder baseline to a fully fine-tuned network.
 
-The project leverages the **fastai** framework and **PyTorch** to implement semantic segmentation. It transitions from a frozen encoder baseline to a fully unfrozen, fine-tuned network using differential learning rates.
+## Results
 
-### Key Features
-* **Architecture:** U-Net utilizing a pre-trained **ResNet34** backbone.
-* **Optimizations:** Implements self-attention layers for improved spatial awareness and the **Mish** activation function for smoother gradient flow.
-* **Custom Evaluation:** Features a custom accuracy metric (`acc_camvid`) that explicitly ignores "Void" (unlabeled) boundary pixels to ensure completely honest performance tracking.
-* **Deployment Ready:** The trained weights are serialized into a standard FP32 `export.pkl` file, optimized for lightweight CPU inference and ready for integration with a Gradio web application or Hugging Face Spaces.
+| Metric | Value |
+| :--- | :--- |
+| Validation Accuracy (`acc_camvid`) | **83.54%** |
+| Dice Coefficient | **0.8152** |
+| Validation Loss | 0.7007 |
 
----
+Accuracy ignores "Void" (unlabeled boundary) pixels so the score reflects genuine per-class classification quality rather than being inflated by background.
 
-## Model Architecture
+## Approach
 
-The core of this repository relies on a classic encoder-decoder U-Net design. To fulfill structural neural network transparency, the implementation includes explicit native PyTorch blocks:
+- **Backbone:** U-Net with a pre-trained ResNet34 encoder, trained on the 32-class CamVid label set (701 images).
+- **Two-phase training:** the decoder head is trained first with the encoder frozen (3 epochs), then the full network is unfrozen and fine-tuned end-to-end with differential learning rates so the encoder adapts to driving scenes without catastrophic forgetting.
+- **Architecture transparency:** the core double-convolution block is also implemented explicitly in native PyTorch (`nn.Module`) alongside the fastai `unet_learner`, so the underlying mechanics aren't hidden behind the framework.
+- **Optimizations:** self-attention layers for spatial awareness and the Mish activation function for smoother gradients.
+- **Deployment:** final weights are cast back to FP32 and exported to `export.pkl` for lightweight CPU inference (e.g. a Gradio app or Hugging Face Space).
 
-```python
-class PyTorchUnetDoubleConv(nn.Module):
-    """
-    A standard native PyTorch Neural Network Module representing
-    the essential Double Convolution block inside a U-Net architecture.
-    """
-    def __init__(self, in_channels, out_channels):
-        super().__init__()
-        self.conv_block = nn.Sequential(
-            nn.Conv2d(in_channels, out_channels, kernel_size=3, padding=1, bias=False),
-            nn.BatchNorm2d(out_channels),
-            nn.ReLU(inplace=True),
-            nn.Conv2d(out_channels, out_channels, kernel_size=3, padding=1, bias=False),
-            nn.BatchNorm2d(out_channels),
-            nn.ReLU(inplace=True)
-        )
+## Running It
 
-    def forward(self, x):
-        return self.conv_block(x)
+The notebook is designed to run on Google Colab with a GPU runtime:
+
+1. Open `Semantic_Segmentation_with_U_NET_Architecture.ipynb` in Colab (badge above) and select a GPU runtime.
+2. Run all cells sequentially — the CamVid dataset (~700MB) downloads automatically via fastai's `untar_data`.
+3. Training takes roughly 5-6 minutes per epoch on a T4 GPU.
+
+## Tech Stack
+
+PyTorch · fastai · ResNet34 · NumPy · Matplotlib
