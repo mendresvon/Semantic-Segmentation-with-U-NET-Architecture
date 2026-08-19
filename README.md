@@ -30,7 +30,7 @@ Accuracy ignores "Void" (unlabeled boundary) pixels so the score reflects genuin
 The notebook is designed to run on Google Colab with a GPU runtime:
 
 1. Open `Semantic_Segmentation_with_U_NET_Architecture.ipynb` in Colab (badge above) and select a GPU runtime.
-2. Run all cells sequentially — the CamVid dataset (~700MB) downloads automatically via fastai's `untar_data`.
+2. Run all cells sequentially. The CamVid dataset (~700MB) downloads automatically via fastai's `untar_data`.
 3. Training takes roughly 5-6 minutes per epoch on a T4 GPU.
 
 ## Tech Stack
