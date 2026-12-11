@@ -1,38 +1,62 @@
-# Semantic Segmentation with U-Net Architecture
+# Semantic Segmentation with U-Net
 
-[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/mendresvon/Semantic-Segmentation-with-U-NET-Architecture/blob/main/Semantic_Segmentation_with_U_NET_Architecture.ipynb)
-![PyTorch](https://img.shields.io/badge/PyTorch-EE4C2C?style=flat&logo=pytorch&logoColor=white)
-![fastai](https://img.shields.io/badge/fastai-Deep_Learning-blue)
-![License](https://img.shields.io/badge/License-MIT-yellow.svg)
+A Colab notebook that trains a U-Net with a pretrained ResNet34 encoder to label every pixel of a CamVid driving scene with one of 32 classes, such as road, car, pedestrian, or sky.
 
-An end-to-end deep learning pipeline that trains a U-Net to classify every pixel of a driving-scene image (road, car, pedestrian, sky, etc.) using the CamVid dataset. Built with PyTorch and fastai, going from a frozen-encoder baseline to a fully fine-tuned network.
+[Open in Colab](https://colab.research.google.com/github/mendresvon/Semantic-Segmentation-with-U-NET-Architecture/blob/main/Semantic_Segmentation_with_U_NET_Architecture.ipynb) · [Portfolio](https://von-mendres-portfolio.vercel.app)
+
+## Context
+
+The notebook was written for an assignment that asked for a full segmentation pipeline: data loading, a model with an explicitly defined network block, training, evaluation, and an exported model. It uses fastai for the training loop and plain PyTorch for the explicit block, and it keeps all saved outputs so you can read the results without running it.
+
+## How it works
+
+1. **Data.** fastai downloads CamVid: 701 labeled frames from driving videos. A random 80/20 split (seed 42) gives the training and validation sets. Frames are resized to 360×480, augmented with fastai's standard transforms (flips, small rotations, zoom, and warp) plus mild lighting changes, and normalized with ImageNet statistics. Batch size is 8.
+2. **Model.** `unet_learner` builds a U-Net on a pretrained ResNet34 encoder, with self-attention in the decoder and Mish activations. Training uses mixed precision.
+3. **Phase 1, frozen encoder (3 epochs).** The learning-rate finder's valley suggestion (2.5e-5) trains only the decoder.
+4. **Phase 2, full fine-tuning (12 epochs).** Everything is unfrozen, with discriminative learning rates from 1e-6 for the early encoder layers up to a tenth of the phase 1 rate for the head. A callback keeps the best epoch.
+5. **Export.** The model goes back to FP32 and is saved as `export.pkl` (220 MB) for CPU inference.
 
 ## Results
 
+On the validation split, after the final epoch:
+
 | Metric | Value |
 | :--- | :--- |
-| Validation Accuracy (`acc_camvid`) | **83.54%** |
-| Dice Coefficient | **0.8152** |
-| Validation Loss | 0.7007 |
+| Pixel accuracy, Void pixels excluded | **83.5%** |
+| Pixel accuracy, all pixels | 81.5% |
+| Validation loss | 0.701 |
 
-Accuracy ignores "Void" (unlabeled boundary) pixels so the score reflects genuine per-class classification quality rather than being inflated by background.
+Validation accuracy (Void excluded) rose from 73.6% after the first frozen epoch to 81.5% at the end of phase 1, then to 83.5% after fine-tuning. Validation loss was still falling at the last epoch, so longer training would probably help a little.
 
-## Approach
+**About the "Dice" column.** The notebook logs a metric named `dice_coeff`, but its formula, `2 * matching pixels / (pred pixels + target pixels)`, reduces to plain pixel accuracy over all pixels, Void included. That's the 81.5% in the table. It is not a per-class Dice or IoU score, so read it as accuracy.
 
-- **Backbone:** U-Net with a pre-trained ResNet34 encoder, trained on the 32-class CamVid label set (701 images).
-- **Two-phase training:** the decoder head is trained first with the encoder frozen (3 epochs), then the full network is unfrozen and fine-tuned end-to-end with differential learning rates so the encoder adapts to driving scenes without catastrophic forgetting.
-- **Architecture transparency:** the core double-convolution block is also implemented explicitly in native PyTorch (`nn.Module`) alongside the fastai `unet_learner`, so the underlying mechanics aren't hidden behind the framework.
-- **Optimizations:** self-attention layers for spatial awareness and the Mish activation function for smoother gradients.
-- **Deployment:** final weights are cast back to FP32 and exported to `export.pkl` for lightweight CPU inference (e.g. a Gradio app or Hugging Face Space).
+## Engineering notes
 
-## Running It
+- **Void pixels are excluded from the main metric.** CamVid marks unlabeled boundary pixels as Void. Counting them would score the model on pixels that have no correct answer, so `acc_camvid` masks them out.
+- **The encoder is frozen first.** Training only the decoder at first keeps large early gradients from wrecking the pretrained ResNet34 features. The encoder is unfrozen once the decoder produces reasonable masks.
+- **The explicit PyTorch block is a reference, not the trained model.** `DualConv` (two 3×3 convolutions, each followed by BatchNorm and ReLU) is defined in plain `nn.Module` code and printed, to show the U-Net's building block. The network that actually trains is fastai's `unet_learner`.
+- **The export is FP32.** Training runs in FP16 to save GPU memory, but FP16 weights are slow or unsupported on many CPUs, so the model is converted back before export.
 
-The notebook is designed to run on Google Colab with a GPU runtime:
+## Project layout
 
-1. Open `Semantic_Segmentation_with_U_NET_Architecture.ipynb` in Colab (badge above) and select a GPU runtime.
-2. Run all cells sequentially. The CamVid dataset (~700MB) downloads automatically via fastai's `untar_data`.
-3. Training takes roughly 5-6 minutes per epoch on a T4 GPU.
+```text
+Semantic_Segmentation_with_U_NET_Architecture.ipynb   The full pipeline, with saved outputs
+README.md
+```
 
-## Tech Stack
+## Running locally
 
-PyTorch · fastai · ResNet34 · NumPy · Matplotlib
+The notebook expects Colab with a GPU runtime:
+
+1. Open it with the Colab link above and switch the runtime to a GPU.
+2. Run all cells in order. The first cell installs the latest fastai, and the second downloads CamVid (about 600 MB).
+
+The saved run used a T4 and took about a minute per epoch, roughly 15 minutes for all 15 epochs. `export.pkl` is written to the Colab session and isn't stored in this repo.
+
+## Status & boundaries
+
+Finished assignment. Some limits to keep in mind when reading the numbers:
+
+- **The validation set is optimistic.** CamVid frames come from a few continuous videos, and the random split puts near-identical neighboring frames in both training and validation. A split by video sequence would give a lower, more honest score.
+- **The best epoch was chosen on the validation set.** The best and final epochs happen to be the same (the last one), but there's no separate test set.
+- **No per-class scores.** Accuracy is pooled over all classes, so small classes like pedestrians and signs barely move it.
