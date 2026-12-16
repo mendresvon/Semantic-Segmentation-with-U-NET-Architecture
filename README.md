@@ -2,7 +2,7 @@
 
 A Colab notebook that trains a U-Net with a pretrained ResNet34 encoder to label every pixel of a CamVid driving scene with one of 32 classes, such as road, car, pedestrian, or sky.
 
-[Open in Colab](https://colab.research.google.com/github/mendresvon/Semantic-Segmentation-with-U-NET-Architecture/blob/main/Semantic_Segmentation_with_U_NET_Architecture.ipynb) · [Portfolio](https://von-mendres-portfolio.vercel.app)
+[Open in Colab](https://colab.research.google.com/github/mendresvon/Semantic-Segmentation-with-U-NET-Architecture/blob/main/Semantic_Segmentation_with_U_NET_Architecture.ipynb) · [Portfolio](https://vonmendres.com)
 
 ## Context
 
